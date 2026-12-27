@@ -1,0 +1,11 @@
+[Unit]
+Description=Return BOSS DAC to the AC68U when available
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/sbin:/usr/bin
+RuntimeDirectory=bossdac-wifi-return
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/local/sbin/bossdac-wifi-return
+TimeoutStartSec=150

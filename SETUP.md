@@ -27,6 +27,37 @@ Spotify app → Pi (librespot/raspotify) → Allo BOSS DAC (card 0) → amplifie
 ssh pi@bossdac.local
 ```
 
+### 2026-12-26 Wi-Fi recovery
+
+At 17:47 CET, activated the existing `bossdac-ac68u` profile with `sudo nmcli connection up bossdac-ac68u ifname wlan0`. The transient rollback job exited after SSH confirmation. No saved settings changed. To return to the AX52 Pro, run `sudo nmcli connection up preconfigured ifname wlan0`.
+
+The Pi stayed on the AC68U throughout a two-minute test. Signal improved from −71 to −54 dBm. All 600 gateway pings (1,200-byte payload) and 240 laptop-to-Pi pings returned. A 4,915,200-byte SSH transfer passed SHA-256 verification. The laptop resolved `bossdac.local`, discovered Spotify Connect and received 24/24 successful BOSS DAC responses. Playback was not tested.
+
+### Automatic return to the AC68U
+
+The system timer `bossdac-wifi-return.timer` runs every minute. Only the fallback profile `preconfigured` triggers a scan. Two fresh sightings of the AC68U at most 90 seconds apart normally cause a switch in about 1–2 minutes. Playback can briefly pause during a switch. If activation fails or the gateway at `192.168.50.1` does not answer over wlan0, the script requests `preconfigured` again and suppresses further attempts for 30 minutes from the start of the attempt. State lives under `/run/bossdac-wifi-return` and resets on reboot.
+
+To install from the repository, copy the three files with `scp scripts/bossdac-wifi-return* pi@bossdac.local:~/`. On the Pi run
+
+```bash
+sudo install -m 755 ~/bossdac-wifi-return /usr/local/sbin/
+sudo install -m 644 ~/bossdac-wifi-return.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now bossdac-wifi-return.timer
+systemctl list-timers bossdac-wifi-return.timer
+journalctl -u bossdac-wifi-return.service -n 25
+```
+
+For a deliberate stay on the AX52 Pro, disable the timer first. To remove the mechanism on the Pi, let any active switch finish before removing the files.
+
+```bash
+sudo systemctl disable --now bossdac-wifi-return.timer
+while systemctl is-active --quiet bossdac-wifi-return.service || [ "$(systemctl show -p ActiveState --value bossdac-wifi-return.service)" = activating ]; do sleep 1; done
+sudo systemctl clean --what=runtime bossdac-wifi-return.service
+sudo rm -f /etc/systemd/system/bossdac-wifi-return.{service,timer} /usr/local/sbin/bossdac-wifi-return
+sudo systemctl daemon-reload
+```
+
 ## Headless provisioning note
 
 The installed `rpi-imager` (1.7.2) cannot write headless config from the CLI, and this OS image
